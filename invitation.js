@@ -4,7 +4,9 @@ const invitation = document.querySelector('.invitation');
 const scene = document.querySelector('.scene');
 const opening = document.querySelector('#opening');
 const lighting = document.querySelector('#lighting');
-const scrub = document.querySelector('#scrub');
+const entranceVideo = document.querySelector('#scrub');
+const hallVideo = document.querySelector('#hall-video');
+let scrub = entranceVideo;
 const frame = document.querySelector('#frame');
 const chapter = document.querySelector('#chapter');
 const lantern = document.querySelector('#lantern');
@@ -17,6 +19,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const fps = 50;
 const courtyard = 1267;
 const hall = courtyard + 1;
+const hallOffset = 1265;
 const stairs = hall + 188;
 const end = hall + 1505;
 const bookStill = hall + 876;
@@ -146,7 +149,7 @@ function useStills() {
   scrub.classList.remove('gliding');
   lighting.pause();
   lighting.classList.remove('is-playing');
-  for (const video of [scrub, lighting]) {
+  for (const video of [entranceVideo, hallVideo, lighting]) {
     if (video.hasAttribute('src')) {
       video.removeAttribute('src');
       video.load();
@@ -161,7 +164,8 @@ function update(now) {
   if (calendar.open || (phase !== 'scrubbing' && phase !== 'stills')) return;
   const target = scrollIndex();
   if (stillMode) { void showStill(target); return; }
-  if (seeking !== null || scrub.readyState < 2) return;
+  if (seeking !== null) return;
+  if (target >= 1050 && !hallVideo.hasAttribute('src')) loadHall();
   const elapsed = Math.min(32, now - (lastSeekUpdate || now - 16));
   lastSeekUpdate = now;
   easedFrame += (target - easedFrame) * (1 - Math.exp(-elapsed / 52));
@@ -169,13 +173,20 @@ function update(now) {
   const index = Math.round(easedFrame);
   if (easedFrame !== target) schedule();
   if (presented === index) return;
-  if (Math.abs(scrub.currentTime - (index + .5) / fps) < .5 / fps && paint(index)) {
+  scrub = index <= courtyard ? entranceVideo : hallVideo;
+  const time = (index - (scrub === hallVideo ? hallOffset : 0) + .5) / fps;
+  if (scrub.readyState < 1) return;
+  if (Math.abs(scrub.currentTime - time) < .5 / fps && paint(index)) {
     clearWatch();
     return;
   }
   seeking = index;
-  guard(useStills);
-  scrub.currentTime = (index + .5) / fps;
+  clearWatch();
+  loadingMessage = setTimeout(() => {
+    feedback.textContent = 'Buffering video…';
+    feedback.hidden = false;
+  }, 650);
+  scrub.currentTime = time;
 }
 function schedule() { if (!tick) tick = requestAnimationFrame(update); }
 function openJourney() {
@@ -191,8 +202,6 @@ function openJourney() {
     return;
   }
   clearWatch();
-  scrub.preload = 'auto';
-  if (!scrub.hasAttribute('src')) scrub.src = 'assets/journey.80cf55364871.mp4';
   setPhase('scrubbing');
   moveTo(0);
   guard(useStills);
@@ -207,7 +216,7 @@ lantern.addEventListener('click', () => {
   if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
   lighting.src = lighting.dataset.src;
   scrub.preload = 'auto';
-  scrub.src = 'assets/journey.80cf55364871.mp4';
+  entranceVideo.src = 'assets/entrance.d0db4e48d7de.mp4';
   guard(useStills);
   lighting.play().catch(useStills);
 });
@@ -224,18 +233,29 @@ lighting.addEventListener('timeupdate', () => {
   lastLightTime = lighting.currentTime;
 });
 lighting.addEventListener('ended', openJourney);
-scrub.addEventListener('progress', () => { if (lighting.ended) openJourney(); });
+function loadHall() {
+  hallVideo.preload = 'auto';
+  hallVideo.src = 'assets/hall.30746cc4d131.mp4';
+}
 lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
-scrub.addEventListener('error', useStills);
-scrub.addEventListener('loadeddata', schedule);
-scrub.addEventListener('canplay', () => {
-  if (lighting.ended) openJourney();
-  if (phase === 'scrubbing') {
-    completeSeek();
-    schedule();
+for (const video of [entranceVideo, hallVideo]) {
+  video.addEventListener('error', () => {
+    if (video === scrub) useStills();
+  });
+  video.addEventListener('progress', () => { if (video === entranceVideo && lighting.ended) openJourney(); });
+  for (const event of ['loadeddata', 'canplay', 'seeked']) {
+    video.addEventListener(event, () => {
+      if (video !== scrub) return;
+      if (video === entranceVideo && lighting.ended) openJourney();
+      if (phase === 'turning' && video === hallVideo && !video.seeking &&
+          video.currentTime >= (courtyard - hallOffset) / fps && video.paused && !document.hidden) {
+        playTurn();
+      }
+      completeSeek();
+      schedule();
+    });
   }
-});
-scrub.addEventListener('seeked', completeSeek);
+}
 function completeSeek() {
   if (phase !== 'scrubbing' || seeking === null || scrub.seeking) return;
   if (scrub.readyState < 2) return;
@@ -266,12 +286,12 @@ document.addEventListener('visibilitychange', () => {
     clearWatch();
   } else {
     guard(() => { finishTurn(); useStills(); });
-    scrub.play().catch(() => { finishTurn(); useStills(); });
+    if (!scrub.seeking) playTurn();
   }
 });
 function drawTurn() {
   if (phase !== 'turning') return;
-  const index = Math.floor(scrub.currentTime * fps);
+  const index = hallOffset + Math.floor(scrub.currentTime * fps);
   if (index >= stairs) { finishTurn(); return; }
   if (!scrub.paused && scrub.readyState >= 2) scrub.classList.add('gliding');
   turnTick = requestAnimationFrame(drawTurn);
@@ -281,9 +301,13 @@ function enterHall() {
   setPhase('turning');
   turn.hidden = true;
   if (stillMode) { finishTurn(); return; }
-  // Resume the exact media frame that the canvas displayed at the courtyard.
+  scrub = hallVideo;
+  if (!hallVideo.hasAttribute('src')) loadHall();
+  if (hallVideo.error) { finishTurn(); useStills(); return; }
   guard(() => { finishTurn(); useStills(); });
-  scrub.classList.add('gliding');
+  scrub.currentTime = (courtyard - hallOffset + .5) / fps;
+}
+function playTurn() {
   scrub.play().then(drawTurn).catch(() => { if (phase === 'turning') { finishTurn(); useStills(); } });
 }
 scene.addEventListener('pointerdown', e => {

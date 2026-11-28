@@ -27,7 +27,16 @@
       ]
     },
     {
-      "source": "/assets/journey.80cf55364871.mp4",
+      "source": "/assets/entrance.d0db4e48d7de.mp4",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/assets/hall.30746cc4d131.mp4",
       "headers": [
         {
           "key": "Cache-Control",
