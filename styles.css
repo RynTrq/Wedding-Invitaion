@@ -159,7 +159,7 @@ noscript a { color: inherit; }
 
 /* Keep the courtyard at the same document position after the swipe. */
 .invitation.hall-unlocked { --travel: 1094.3173svh; }
-#scrub, #hall-video { visibility: hidden; }
+#scrub, #hall-video, #turn-video { visibility: hidden; }
 .turn { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; cursor: grab; touch-action: pan-y pinch-zoom; }
 .turn:focus-visible { outline-offset: -4px; }
 .book-page { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: pan-y pinch-zoom; }
@@ -167,7 +167,7 @@ noscript a { color: inherit; }
 @media (hover: hover) { .book-page:hover { background: rgba(246,206,135,.09); } }
 
 
-#hall-video.gliding { visibility: visible; z-index: 1; }
+#turn-video.gliding { visibility: visible; z-index: 1; }
 
 @media (pointer: coarse) {
   .scene {
@@ -189,3 +189,5 @@ noscript a { color: inherit; }
   border-radius: 99px;
   background: var(--panel);
 }
+
+#skip-turn { pointer-events: auto; z-index: 2; border: 1px solid var(--edge); color: var(--ink); }

@@ -7,10 +7,10 @@
   <meta name="description" content="Step inside the wedding invitation of Saad and Shiffan.">
   <title>Saad &amp; Shiffan | Wedding Invitation</title>
   <link rel="preload" href="assets/opening.webp" as="image">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=14">
   <script src="book-pages.js" defer></script>
   <script src="sound.js?v=5" defer></script>
-  <script src="invitation.js?v=13" defer></script>
+  <script src="invitation.js?v=14" defer></script>
 </head>
 <body>
   <main class="invitation" data-phase="welcome">
@@ -19,6 +19,7 @@
     <div class="stage">
       <div class="scene">
         <video id="scrub" data-src="assets/entrance.9f7f29f80fcd.mp4" data-compact="assets/entrance.hevc.cc692e6367ba.mp4" data-mobile="assets/entrance.phone.f32913cd412f.mp4" data-mobile-compact="assets/entrance.phone.hevc.4d095ca9f82a.mp4" muted playsinline preload="none" aria-hidden="true"></video>
+        <video id="turn-video" data-src="assets/turn.0badb2f67493.mp4" muted playsinline preload="none" aria-hidden="true"></video>
         <video id="hall-video" data-src="assets/hall.4a0d8613eeef.mp4" data-compact="assets/hall.hevc.f8c562968fd7.mp4" data-mobile="assets/hall.phone.b7fa4a273f63.mp4" data-mobile-compact="assets/hall.phone.hevc.587726499eff.mp4" muted playsinline preload="none" aria-hidden="true"></video>
         <canvas id="frame" class="frame" aria-hidden="true"></canvas>
         <video id="lighting" muted playsinline preload="none" data-src="assets/lighting.0432dbd34501.mp4" data-compact="assets/lighting.hevc.415d795762c6.mp4" data-mobile="assets/lighting.phone.e497d85f10d3.mp4" data-mobile-compact="assets/lighting.phone.hevc.7f281edb6a53.mp4" aria-hidden="true"></video>
@@ -37,6 +38,7 @@
           <a href="assets/nikaah.ics" type="text/calendar">Add to Apple Calendar or Outlook</a>
           <form method="dialog"><button>Close</button></form>
         </dialog>
+        <button id="skip-turn" type="button" class="feedback" hidden>Open invitation details</button>
         <p id="feedback" class="feedback" aria-hidden="true" hidden></p>
         <p id="announcement" class="visually-hidden" role="status"></p>
         <noscript><p class="feedback">Saad &amp; Shiffan’s Nikaah is on 16 April 2027 at The Mandapam Banquet, Ranchi. <a href="assets/nikaah.ics">Add to calendar</a>.</p></noscript>
