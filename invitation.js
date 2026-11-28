@@ -35,6 +35,8 @@ let easedFrame = 0;
 let lastSeekUpdate = 0;
 let lastLightTime = 0;
 let waitingForJourney = false;
+let turnRequested = false;
+let turnStarting = false;
 let tick = 0;
 let watchdog;
 let loadingMessage;
@@ -165,10 +167,14 @@ function update(now) {
   const target = scrollIndex();
   if (stillMode) { void showStill(target); return; }
   if (seeking !== null) return;
-  if (target >= 1050 && !hallVideo.hasAttribute('src')) loadHall();
+  if (target >= 1000 && presented >= 850 && !hallVideo.hasAttribute('src')) loadHall();
+  if (target < courtyard - 12) turnRequested = false;
   const elapsed = Math.min(32, now - (lastSeekUpdate || now - 16));
   lastSeekUpdate = now;
-  easedFrame += (target - easedFrame) * (1 - Math.exp(-elapsed / 52));
+  const delta = (target - easedFrame) * (1 - Math.exp(-elapsed / 52));
+  // Bound each decoded jump even when a flick moves the scroll position a long way.
+  const maxStep = target <= courtyard && presented <= courtyard ? 7 : 12;
+  easedFrame += Math.max(-maxStep, Math.min(maxStep, delta));
   if (Math.abs(target - easedFrame) < 1) easedFrame = target;
   const index = Math.round(easedFrame);
   if (easedFrame !== target) schedule();
@@ -194,10 +200,11 @@ function openJourney() {
   // Keep the lit frame on screen until there is enough media to start scrolling.
   const buffered = scrub.buffered;
   if (scrub.readyState < 2 || !buffered.length ||
-      buffered.start(0) > 0.01 || buffered.end(0) < 2) {
+      buffered.start(0) > 0.01 || buffered.end(0) < 5) {
     if (!waitingForJourney) {
       waitingForJourney = true;
-      guard(useStills);
+      feedback.textContent = 'Preparing the entrance…';
+      feedback.hidden = false;
     }
     return;
   }
@@ -248,7 +255,7 @@ for (const video of [entranceVideo, hallVideo]) {
       if (video !== scrub) return;
       if (video === entranceVideo && lighting.ended) openJourney();
       if (phase === 'turning' && video === hallVideo && !video.seeking &&
-          video.currentTime >= (courtyard - hallOffset) / fps && video.paused && !document.hidden) {
+          video.currentTime >= (courtyard - hallOffset) / fps && video.readyState >= 2 && !document.hidden) {
         playTurn();
       }
       completeSeek();
@@ -265,6 +272,7 @@ function completeSeek() {
   else paint(seeking);
   clearWatch();
   seeking = null;
+  if (presented === courtyard && turnRequested) enterHall();
   schedule();
 }
 function finishTurn() {
@@ -286,7 +294,7 @@ document.addEventListener('visibilitychange', () => {
     clearWatch();
   } else {
     guard(() => { finishTurn(); useStills(); });
-    if (!scrub.seeking) playTurn();
+    if (!scrub.seeking && scrub.readyState >= 2) playTurn();
   }
 });
 function drawTurn() {
@@ -298,20 +306,39 @@ function drawTurn() {
 }
 function enterHall() {
   if (turn.hidden || unlocked || (phase !== 'scrubbing' && phase !== 'stills')) return;
+  turnRequested = false;
   setPhase('turning');
   turn.hidden = true;
   if (stillMode) { finishTurn(); return; }
   scrub = hallVideo;
   if (!hallVideo.hasAttribute('src')) loadHall();
   if (hallVideo.error) { finishTurn(); useStills(); return; }
-  guard(() => { finishTurn(); useStills(); });
-  scrub.currentTime = (courtyard - hallOffset + .5) / fps;
+  clearWatch();
+  feedback.textContent = 'Preparing the turn…';
+  feedback.hidden = false;
+  const start = (courtyard - hallOffset + .5) / fps;
+  if (Math.abs(scrub.currentTime - start) < .005 && scrub.readyState >= 2 && !scrub.seeking) playTurn();
+  else scrub.currentTime = start;
 }
 function playTurn() {
-  scrub.play().then(drawTurn).catch(() => { if (phase === 'turning') { finishTurn(); useStills(); } });
+  if (turnStarting || !scrub.paused) return;
+  turnStarting = true;
+  scrub.play().then(() => {
+    clearWatch();
+    cancelAnimationFrame(turnTick);
+    drawTurn();
+  }).catch(() => {
+    if (phase !== 'turning' || document.hidden) return;
+    scrub.pause();
+    setPhase('scrubbing');
+    turn.hidden = false;
+    feedback.textContent = 'Tap to retry the turn.';
+    feedback.hidden = false;
+  }).finally(() => { turnStarting = false; });
 }
 scene.addEventListener('pointerdown', e => {
-  if (!turn.hidden && e.isPrimary && e.button === 0) {
+  if (!unlocked && (phase === 'scrubbing' || phase === 'stills') &&
+      (!turn.hidden || scrollIndex() >= courtyard - 12) && e.isPrimary && e.button === 0) {
     swipe = { id:e.pointerId, x:e.clientX, y:e.clientY };
     scene.setPointerCapture(e.pointerId);
   }
@@ -321,7 +348,8 @@ function tryTouchSwipe(e) {
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
   if (Math.abs(dx) >= 26 && Math.abs(dx) > Math.abs(dy) * 1.15) {
     swipe = null;
-    enterHall();
+    if (turn.hidden) turnRequested = true;
+    else enterHall();
   }
 }
 scene.addEventListener('pointermove', tryTouchSwipe);
