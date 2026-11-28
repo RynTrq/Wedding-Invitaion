@@ -167,7 +167,7 @@ function update(now) {
   const target = scrollIndex();
   if (stillMode) { void showStill(target); return; }
   if (seeking !== null) return;
-  if (target >= 1000 && presented >= 850 && !hallVideo.hasAttribute('src')) loadHall();
+  if (presented >= 400 && !hallVideo.hasAttribute('src')) loadHall();
   if (target < courtyard - 12) turnRequested = false;
   const elapsed = Math.min(32, now - (lastSeekUpdate || now - 16));
   lastSeekUpdate = now;
@@ -247,7 +247,8 @@ function loadHall() {
 lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
 for (const video of [entranceVideo, hallVideo]) {
   video.addEventListener('error', () => {
-    if (video === scrub) useStills();
+    if (phase === 'turning' && video === hallVideo) retryTurn();
+    else if (video === scrub) useStills();
   });
   video.addEventListener('progress', () => { if (video === entranceVideo && lighting.ended) openJourney(); });
   for (const event of ['loadeddata', 'canplay', 'seeked']) {
@@ -293,7 +294,7 @@ document.addEventListener('visibilitychange', () => {
     scrub.pause();
     clearWatch();
   } else {
-    guard(() => { finishTurn(); useStills(); });
+    guard(retryTurn);
     if (!scrub.seeking && scrub.readyState >= 2) playTurn();
   }
 });
@@ -312,14 +313,34 @@ function enterHall() {
   if (stillMode) { finishTurn(); return; }
   scrub = hallVideo;
   if (!hallVideo.hasAttribute('src')) loadHall();
-  if (hallVideo.error) { finishTurn(); useStills(); return; }
-  clearWatch();
+  if (hallVideo.error) loadHall();
+  guard(retryTurn);
   feedback.textContent = 'Preparing the turn…';
   feedback.hidden = false;
   const start = (courtyard - hallOffset + .5) / fps;
   if (Math.abs(scrub.currentTime - start) < .005 && scrub.readyState >= 2 && !scrub.seeking) playTurn();
   else scrub.currentTime = start;
 }
+function retryTurn() {
+  if (phase !== 'turning') return;
+  clearWatch();
+  cancelAnimationFrame(turnTick);
+  hallVideo.pause();
+  hallVideo.classList.remove('gliding');
+  hallVideo.removeAttribute('src');
+  hallVideo.load();
+  scrub = entranceVideo;
+  setPhase('scrubbing');
+  turn.hidden = false;
+  feedback.textContent = 'The turn could not load. Swipe or tap to retry.';
+  feedback.hidden = false;
+}
+hallVideo.addEventListener('waiting', () => {
+  if (phase === 'turning') guard(retryTurn);
+});
+hallVideo.addEventListener('playing', () => {
+  if (phase === 'turning') clearWatch();
+});
 function playTurn() {
   if (turnStarting || !scrub.paused) return;
   turnStarting = true;
@@ -329,11 +350,7 @@ function playTurn() {
     drawTurn();
   }).catch(() => {
     if (phase !== 'turning' || document.hidden) return;
-    scrub.pause();
-    setPhase('scrubbing');
-    turn.hidden = false;
-    feedback.textContent = 'Tap to retry the turn.';
-    feedback.hidden = false;
+    retryTurn();
   }).finally(() => { turnStarting = false; });
 }
 scene.addEventListener('pointerdown', e => {
