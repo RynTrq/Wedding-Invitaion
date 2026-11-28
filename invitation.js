@@ -7,6 +7,8 @@ const lighting = document.querySelector('#lighting');
 const entranceVideo = document.querySelector('#scrub');
 const hallVideo = document.querySelector('#hall-video');
 let scrub = entranceVideo;
+const phoneSized = matchMedia('(pointer: coarse)').matches &&
+  Math.min(window.innerWidth, window.innerHeight) <= 600;
 let efficientVideo = false;
 navigator.mediaCapabilities?.decodingInfo({
   type: 'file',
@@ -17,13 +19,19 @@ navigator.mediaCapabilities?.decodingInfo({
 }).catch(() => {});
 
 function setVideoSource(video) {
-  video.src = efficientVideo && video.dataset.compact ? video.dataset.compact : video.dataset.src;
+  const sources = video.dataset;
+  video.src = (phoneSized && efficientVideo && sources.mobileCompact) ||
+    (phoneSized && sources.mobile) || (efficientVideo && sources.compact) || sources.src;
 }
-function fallBackToH264(video) {
-  if (!video.dataset.compact || video.getAttribute('src') !== video.dataset.compact) return false;
-  delete video.dataset.compact;
-  video.src = video.dataset.src;
-  return true;
+function tryAlternateVideo(video) {
+  const source = video.getAttribute('src');
+  for (const key of ['mobileCompact', 'mobile', 'compact']) {
+    if (source !== video.dataset[key]) continue;
+    delete video.dataset[key];
+    setVideoSource(video);
+    return true;
+  }
+  return false;
 }
 const frame = document.querySelector('#frame');
 const chapter = document.querySelector('#chapter');
@@ -277,12 +285,12 @@ function playLighting() {
 }
 lighting.addEventListener('error', () => {
   if (phase !== 'lighting') return;
-  if (fallBackToH264(lighting)) playLighting();
+  if (tryAlternateVideo(lighting)) playLighting();
   else useStills();
 });
 for (const video of [entranceVideo, hallVideo]) {
   video.addEventListener('error', () => {
-    if (fallBackToH264(video)) {
+    if (tryAlternateVideo(video)) {
       seeking = null;
       if (video === hallVideo && phase === 'turning') {
         video.currentTime = (courtyard - hallOffset + .5) / fps;
