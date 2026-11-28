@@ -4,3 +4,6 @@ README.md
 .DS_Store
 .env
 .env.*
+.agents/
+skills-lock.json
+scripts/

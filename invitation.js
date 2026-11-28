@@ -9,26 +9,23 @@ const turnVideo = document.querySelector('#turn-video');
 const skipTurn = document.querySelector('#skip-turn');
 const hallVideo = document.querySelector('#hall-video');
 let scrub = entranceVideo;
-const phoneSized = matchMedia('(pointer: coarse)').matches &&
-  Math.min(window.innerWidth, window.innerHeight) <= 600;
 let efficientVideo = false;
-let indexedPlayback = phoneSized && typeof VideoDecoder !== 'undefined';
+let indexedPlayback = typeof VideoDecoder !== 'undefined';
 navigator.mediaCapabilities?.decodingInfo({
   type: 'file',
   video: {contentType: 'video/mp4; codecs="hvc1.1.6.L123.B0"',
-    width: 900, height: 1600, bitrate: 8000000, framerate: 50}
+    width: 576, height: 1024, bitrate: 3000000, framerate: 50}
 }).then(info => {
   efficientVideo = info.supported && info.smooth && info.powerEfficient;
 }).catch(() => {});
 
 function setVideoSource(video) {
   const sources = video.dataset;
-  video.src = (phoneSized && efficientVideo && sources.mobileCompact) ||
-    (phoneSized && sources.mobile) || (efficientVideo && sources.compact) || sources.src;
+  video.src = (efficientVideo && sources.mobileCompact) || sources.mobile || sources.src;
 }
 function tryAlternateVideo(video) {
   const source = video.getAttribute('src');
-  for (const key of ['mobileCompact', 'mobile', 'compact']) {
+  for (const key of ['mobileCompact']) {
     if (source !== video.dataset[key]) continue;
     delete video.dataset[key];
     setVideoSource(video);
@@ -432,7 +429,8 @@ turnVideo.addEventListener('playing', () => {
   if (phase !== 'turning') return;
   clearWatch();
   turnVideo.classList.add('gliding');
-  if (!hallVideo.hasAttribute('src')) loadHall();
+  if (indexedPlayback) phoneFrames.get(indexedSource(hallVideo), stairs - hallOffset, 1).catch(() => {});
+  else if (!hallVideo.hasAttribute('src')) loadHall();
 });
 skipTurn.addEventListener('click', () => {
   unlocked = true;
