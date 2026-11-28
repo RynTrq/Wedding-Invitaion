@@ -28,6 +28,9 @@ let unlocked = false;
 let stillMode = false;
 let presented = -1;
 let seeking = null;
+let easedFrame = 0;
+let lastSeekUpdate = 0;
+let lastLightTime = 0;
 let tick = 0;
 let watchdog;
 let loadingMessage;
@@ -50,6 +53,7 @@ function scrollIndex() {
     Math.round(invitation.scrollTop / scrollDistance() * (unlocked ? end : courtyard))));
 }
 function moveTo(index) {
+  easedFrame = index;
   invitation.scrollTo(0, Math.round(scrollDistance() * index / (unlocked ? end : courtyard)));
 }
 function clearWatch() {
@@ -101,6 +105,7 @@ function paint(index) {
   frame.classList.add('has-image');
   scrub.classList.remove('gliding');
   lighting.classList.remove('is-playing');
+  palaceSound.cross(presented / fps, index / fps);
   presented = index;
   frame.dataset.index = String(index);
   controls(index);
@@ -150,11 +155,17 @@ function useStills() {
   moveTo(index);
   schedule();
 }
-function update() {
+function update(now) {
   tick = 0;
   if (calendar.open || (phase !== 'scrubbing' && phase !== 'stills')) return;
-  const index = scrollIndex();
-  if (stillMode) { void showStill(index); return; }
+  const target = scrollIndex();
+  if (stillMode) { void showStill(target); return; }
+  const elapsed = Math.min(50, now - (lastSeekUpdate || now - 16));
+  lastSeekUpdate = now;
+  easedFrame += (target - easedFrame) * (1 - Math.exp(-elapsed / 52));
+  if (Math.abs(target - easedFrame) < 1) easedFrame = target;
+  const index = Math.round(easedFrame);
+  if (easedFrame !== target) schedule();
   if (seeking !== null || presented === index || scrub.readyState < 2) return;
   if (Math.abs(scrub.currentTime - (index + .5) / fps) < .5 / fps && paint(index)) {
     clearWatch();
@@ -178,6 +189,7 @@ function openJourney() {
 lantern.addEventListener('click', () => {
   if (phase !== 'welcome') return;
   lantern.hidden = true;
+  palaceSound.start();
   setPhase('lighting');
   context = frame.getContext('2d', {alpha:false});
   if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
@@ -194,6 +206,11 @@ lighting.addEventListener('playing', () => {
   lighting.classList.add('is-playing');
 });
 lighting.addEventListener('waiting', () => { if (phase === 'lighting') guard(useStills); });
+const lightCues = [[.15, 'light'], [.95, 'light'], [1.85, 'light'], [3.5, 'light']];
+lighting.addEventListener('timeupdate', () => {
+  palaceSound.cross(lastLightTime, lighting.currentTime, lightCues);
+  lastLightTime = lighting.currentTime;
+});
 lighting.addEventListener('ended', openJourney);
 lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
 scrub.addEventListener('error', useStills);
@@ -206,7 +223,12 @@ scrub.addEventListener('canplay', () => {
 });
 scrub.addEventListener('seeked', () => {
   if (phase !== 'scrubbing' || seeking === null || scrub.seeking) return;
-  if (paint(seeking)) { clearWatch(); seeking = null; }
+  if (scrub.readyState < 2) return;
+  const target = scrollIndex();
+  const movingAway = presented >= 0 && (seeking - presented) * (target - presented) < 0;
+  if (!movingAway) paint(seeking);
+  clearWatch();
+  seeking = null;
   schedule();
 });
 function finishTurn() {
