@@ -173,7 +173,7 @@ function update(now) {
   lastSeekUpdate = now;
   const delta = (target - easedFrame) * (1 - Math.exp(-elapsed / 52));
   // Bound each decoded jump even when a flick moves the scroll position a long way.
-  const maxStep = target <= courtyard && presented <= courtyard ? 7 : 12;
+  const maxStep = delta < 0 ? 3 : target <= courtyard && presented <= courtyard ? 7 : 12;
   easedFrame += Math.max(-maxStep, Math.min(maxStep, delta));
   if (Math.abs(target - easedFrame) < 1) easedFrame = target;
   const index = Math.round(easedFrame);
@@ -268,8 +268,9 @@ function completeSeek() {
   if (phase !== 'scrubbing' || seeking === null || scrub.seeking) return;
   if (scrub.readyState < 2) return;
   const target = scrollIndex();
-  const movingAway = presented >= 0 && (seeking - presented) * (target - presented) < 0;
-  if (movingAway) easedFrame = presented;
+  const outsidePath = presented >= 0 &&
+    (seeking < Math.min(target, presented) || seeking > Math.max(target, presented));
+  if (outsidePath) easedFrame = presented;
   else paint(seeking);
   clearWatch();
   seeking = null;
@@ -357,7 +358,6 @@ scene.addEventListener('pointerdown', e => {
   if (!unlocked && (phase === 'scrubbing' || phase === 'stills') &&
       (!turn.hidden || scrollIndex() >= courtyard - 12) && e.isPrimary && e.button === 0) {
     swipe = { id:e.pointerId, x:e.clientX, y:e.clientY };
-    scene.setPointerCapture(e.pointerId);
   }
 });
 function tryTouchSwipe(e) {
@@ -375,6 +375,7 @@ scene.addEventListener('pointerup', e => {
   swipe = null;
 });
 scene.addEventListener('lostpointercapture', () => { swipe = null; });
+scene.addEventListener('pointercancel', () => { swipe = null; });
 scene.addEventListener('wheel', e => {
   if (turn.hidden || e.ctrlKey || e.deltaMode !== 0 || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.6) return;
   e.preventDefault();
@@ -407,7 +408,6 @@ invitation.addEventListener('scroll', () => {
   else schedule();
 }, {passive:true});
 window.addEventListener('resize', () => {
-  if ((phase === 'scrubbing' || phase === 'stills') && presented >= 0) moveTo(presented);
   schedule();
 });
 window.visualViewport?.addEventListener('resize', schedule);
