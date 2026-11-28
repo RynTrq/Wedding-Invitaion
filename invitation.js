@@ -87,7 +87,7 @@ function setPages(index) {
 }
 function controls(index, imageIndex = index) {
   const atGate = !unlocked && index === courtyard;
-  if (atGate && turn.hidden) announcement.textContent = 'Swipe right or press the right arrow to enter the hall.';
+  if (atGate && turn.hidden) announcement.textContent = 'Swipe left or press the right arrow to enter the hall.';
   turn.hidden = !atGate;
   if (!atGate) wheelTravel = 0;
   setPages(imageIndex);
@@ -162,7 +162,6 @@ function update() {
     return;
   }
   seeking = index;
-  guard(useStills);
   scrub.currentTime = (index + .5) / fps;
 }
 function schedule() { if (!tick) tick = requestAnimationFrame(update); }
@@ -170,7 +169,7 @@ function openJourney() {
   if (phase !== 'lighting') return;
   clearWatch();
   scrub.preload = 'auto';
-  scrub.src = 'assets/journey.cfe74b1c7614.mp4';
+  if (!scrub.hasAttribute('src')) scrub.src = 'assets/journey.cfe74b1c7614.mp4';
   setPhase('scrubbing');
   moveTo(0);
   guard(useStills);
@@ -183,6 +182,8 @@ lantern.addEventListener('click', () => {
   context = frame.getContext('2d', {alpha:false});
   if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
   lighting.src = lighting.dataset.src;
+  scrub.preload = 'auto';
+  scrub.src = 'assets/journey.cfe74b1c7614.mp4';
   guard(useStills);
   lighting.play().catch(useStills);
 });
@@ -197,7 +198,12 @@ lighting.addEventListener('ended', openJourney);
 lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
 scrub.addEventListener('error', useStills);
 scrub.addEventListener('loadeddata', schedule);
-scrub.addEventListener('canplay', schedule);
+scrub.addEventListener('canplay', () => {
+  if (phase === 'scrubbing' && !scrub.seeking) {
+    clearWatch();
+    schedule();
+  }
+});
 scrub.addEventListener('seeked', () => {
   if (phase !== 'scrubbing' || seeking === null || scrub.seeking) return;
   if (paint(seeking)) { clearWatch(); seeking = null; }
@@ -252,7 +258,7 @@ scene.addEventListener('pointerup', e => {
   if (e.pointerId !== swipe?.id) return;
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
   swipe = null;
-  if (dx >= 45 && dx > Math.abs(dy) * 1.4) enterHall();
+  if (dx <= -45 && -dx > Math.abs(dy) * 1.4) enterHall();
 });
 scene.addEventListener('lostpointercapture', () => { swipe = null; });
 scene.addEventListener('wheel', e => {
@@ -260,7 +266,7 @@ scene.addEventListener('wheel', e => {
   e.preventDefault();
   if (e.timeStamp - lastWheel > 180) wheelTravel = 0;
   lastWheel = e.timeStamp;
-  wheelTravel = e.deltaX > 0 ? wheelTravel + e.deltaX : 0;
+  wheelTravel = e.deltaX < 0 ? wheelTravel - e.deltaX : 0;
   if (wheelTravel >= 65) enterHall();
 }, {passive:false});
 turn.addEventListener('click', e => { if (e.detail === 0) enterHall(); });

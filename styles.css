@@ -23,7 +23,7 @@ body {
 .invitation { --travel: 500svh; }
 
 .invitation[data-phase="scrubbing"], .invitation[data-phase="stills"], .invitation[data-phase="turning"] {
-  height: calc(100dvh + var(--travel));
+  height: calc(100svh + var(--travel));
 }
 
 .stage {
@@ -31,13 +31,13 @@ body {
   place-items: center;
   position: fixed;
   inset: 0;
-  height: 100dvh;
+  height: 100svh;
 }
 
 .scene {
   position: relative;
   isolation: isolate;
-  width: min(100%, 56.25dvh);
+  width: min(100%, 56.25svh);
   aspect-ratio: 9 / 16;
   overflow: hidden;
   background: #101929;

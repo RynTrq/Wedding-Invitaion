@@ -1,6 +1,6 @@
 # Saad & Shiffan’s wedding invitation
 
-A static, mobile-first invitation. Guests tap the lantern, scroll to the courtyard, then swipe right to enter the Nikaah hall. The book pages open the calendar and venue. Reduced-motion visitors can explore the still scenes.
+A static, mobile-first invitation. Guests tap the lantern, scroll to the courtyard, then swipe left to turn right and enter the Nikaah hall. The book pages open the calendar and venue. Reduced-motion visitors can explore the still scenes.
 
 ## Deploy
 
