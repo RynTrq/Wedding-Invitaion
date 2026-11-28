@@ -13,6 +13,8 @@
 
 :root::-webkit-scrollbar { display: none; }
 
+html, body { overflow: hidden; }
+
 body {
   margin: 0;
   background: radial-gradient(ellipse at 50% 44%, #182031, var(--night) 73%);
@@ -20,18 +22,34 @@ body {
 
 [hidden] { display: none !important; }
 
-.invitation { --travel: 500svh; }
+.invitation {
+  --travel: 500svh;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+}
+
+.invitation::-webkit-scrollbar { display: none; }
 
 .invitation[data-phase="scrubbing"], .invitation[data-phase="stills"], .invitation[data-phase="turning"] {
-  height: calc(100svh + var(--travel));
+  overflow-y: auto;
+}
+
+.invitation:is([data-phase="scrubbing"], [data-phase="stills"], [data-phase="turning"])::after {
+  content: "";
+  display: block;
+  height: var(--travel);
 }
 
 .stage {
   display: grid;
   place-items: center;
-  position: fixed;
-  inset: 0;
-  height: 100svh;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  height: 100dvh;
 }
 
 .scene {
@@ -150,3 +168,13 @@ noscript a { color: inherit; }
 
 
 #scrub.gliding { visibility: visible; z-index: 1; }
+
+@media (pointer: coarse) {
+  .scene {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 56.25dvh);
+    transform: translate(-50%, -50%);
+  }
+}

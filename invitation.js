@@ -2,7 +2,6 @@
 
 const invitation = document.querySelector('.invitation');
 const scene = document.querySelector('.scene');
-const stage = document.querySelector('.stage');
 const opening = document.querySelector('#opening');
 const lighting = document.querySelector('#lighting');
 const scrub = document.querySelector('#scrub');
@@ -45,13 +44,13 @@ function setPhase(next) {
   phase = next;
   invitation.dataset.phase = next;
 }
-function scrollDistance() { return Math.max(1, invitation.offsetHeight - stage.offsetHeight); }
+function scrollDistance() { return Math.max(1, invitation.scrollHeight - invitation.clientHeight); }
 function scrollIndex() {
   return Math.max(0, Math.min(unlocked ? end : courtyard,
-    Math.round(scrollY / scrollDistance() * (unlocked ? end : courtyard))));
+    Math.round(invitation.scrollTop / scrollDistance() * (unlocked ? end : courtyard))));
 }
 function moveTo(index) {
-  scrollTo(0, Math.round(scrollDistance() * index / (unlocked ? end : courtyard)));
+  invitation.scrollTo(0, Math.round(scrollDistance() * index / (unlocked ? end : courtyard)));
 }
 function clearWatch() {
   clearTimeout(watchdog);
@@ -87,7 +86,7 @@ function setPages(index) {
 }
 function controls(index, imageIndex = index) {
   const atGate = !unlocked && index === courtyard;
-  if (atGate && turn.hidden) announcement.textContent = 'Swipe left or press the right arrow to enter the hall.';
+  if (atGate && turn.hidden) announcement.textContent = 'Swipe right or tap to enter the hall.';
   turn.hidden = !atGate;
   if (!atGate) wheelTravel = 0;
   setPages(imageIndex);
@@ -162,6 +161,7 @@ function update() {
     return;
   }
   seeking = index;
+  guard(useStills);
   scrub.currentTime = (index + .5) / fps;
 }
 function schedule() { if (!tick) tick = requestAnimationFrame(update); }
@@ -254,11 +254,18 @@ scene.addEventListener('pointerdown', e => {
     scene.setPointerCapture(e.pointerId);
   }
 });
-scene.addEventListener('pointerup', e => {
+function tryTouchSwipe(e) {
   if (e.pointerId !== swipe?.id) return;
   const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (Math.abs(dx) >= 26 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+    swipe = null;
+    enterHall();
+  }
+}
+scene.addEventListener('pointermove', tryTouchSwipe);
+scene.addEventListener('pointerup', e => {
+  tryTouchSwipe(e);
   swipe = null;
-  if (dx <= -45 && -dx > Math.abs(dy) * 1.4) enterHall();
 });
 scene.addEventListener('lostpointercapture', () => { swipe = null; });
 scene.addEventListener('wheel', e => {
@@ -269,13 +276,13 @@ scene.addEventListener('wheel', e => {
   wheelTravel = e.deltaX < 0 ? wheelTravel - e.deltaX : 0;
   if (wheelTravel >= 65) enterHall();
 }, {passive:false});
-turn.addEventListener('click', e => { if (e.detail === 0) enterHall(); });
+turn.addEventListener('click', enterHall);
 window.addEventListener('keydown', e => {
   if (e.key === 'ArrowRight' && !turn.hidden && !calendar.open) { e.preventDefault(); enterHall(); }
 });
 let calendarPosition = 0;
 pages[0].addEventListener('click', () => {
-  calendarPosition = scrollY;
+  calendarPosition = invitation.scrollTop;
   calendar.showModal();
   for (const type of ['wheel', 'touchmove']) {
     window.addEventListener(type, keepCalendarInView, {passive:false});
@@ -288,8 +295,8 @@ calendar.addEventListener('close', () => {
   for (const type of ['wheel', 'touchmove']) window.removeEventListener(type, keepCalendarInView);
   schedule();
 });
-window.addEventListener('scroll', () => {
-  if (calendar.open && scrollY !== calendarPosition) scrollTo(0, calendarPosition);
+invitation.addEventListener('scroll', () => {
+  if (calendar.open && invitation.scrollTop !== calendarPosition) invitation.scrollTop = calendarPosition;
   else schedule();
 }, {passive:true});
 window.addEventListener('resize', () => {
