@@ -80,7 +80,7 @@ function setPages(index) {
   const shapes = bookPages[index - hall - firstBookFrame];
   pages.forEach((page, side) => {
     const coords = shapes?.[side];
-    page.hidden = !coords;
+    if (page.hidden === Boolean(coords)) page.hidden = !coords;
     if (!coords) return;
     const xs = coords.filter((_, i) => i % 2 === 0);
     const ys = coords.filter((_, i) => i % 2 === 1);
@@ -98,7 +98,7 @@ function setPages(index) {
 function controls(index, imageIndex = index) {
   const atGate = !unlocked && index === courtyard;
   if (atGate && turn.hidden) announcement.textContent = 'Swipe right or tap to enter the hall.';
-  turn.hidden = !atGate;
+  if (turn.hidden === atGate) turn.hidden = !atGate;
   if (!atGate) wheelTravel = 0;
   setPages(imageIndex);
 }
@@ -227,13 +227,15 @@ lantern.addEventListener('click', () => {
   context = frame.getContext('2d', {alpha:false});
   if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
   lighting.src = lighting.dataset.src;
-  scrub.preload = 'auto';
-  entranceVideo.src = 'assets/entrance.d0db4e48d7de.mp4';
   guard(useStills);
   lighting.play().catch(useStills);
 });
 lighting.addEventListener('playing', () => {
   if (phase !== 'lighting') return;
+  if (!entranceVideo.hasAttribute('src')) {
+    entranceVideo.preload = 'auto';
+    entranceVideo.src = 'assets/entrance.9f7f29f80fcd.mp4';
+  }
   clearWatch();
   opening.hidden = true;
   lighting.classList.add('is-playing');
@@ -247,7 +249,7 @@ lighting.addEventListener('timeupdate', () => {
 lighting.addEventListener('ended', openJourney);
 function loadHall() {
   hallVideo.preload = 'auto';
-  hallVideo.src = 'assets/hall.30746cc4d131.mp4';
+  hallVideo.src = 'assets/hall.4a0d8613eeef.mp4';
 }
 lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
 for (const video of [entranceVideo, hallVideo]) {
