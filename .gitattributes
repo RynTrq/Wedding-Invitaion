@@ -1,0 +1,3 @@
+*.ics -text whitespace=cr-at-eol
+*.mp4 binary
+*.webp binary

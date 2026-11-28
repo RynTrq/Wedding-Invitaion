@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090e18">
+  <meta name="description" content="Step inside the wedding invitation of Saad and Shiffan.">
+  <title>Saad &amp; Shiffan | Wedding Invitation</title>
+  <link rel="preload" href="assets/opening.webp" as="image">
+  <link rel="stylesheet" href="styles.css">
+  <script src="book-pages.js" defer></script>
+  <script src="invitation.js" defer></script>
+</head>
+<body>
+  <main class="invitation" data-phase="welcome">
+    <h1 class="visually-hidden">Saad &amp; Shiffan’s wedding invitation</h1>
+    <p class="visually-hidden">In the name of Allah, the most gracious, most merciful. We joyfully invite you to the wedding celebration of Saad and Shiffan.</p>
+    <div class="stage">
+      <div class="scene">
+        <video id="scrub" muted playsinline preload="none" aria-hidden="true"></video>
+        <canvas id="frame" class="frame" aria-hidden="true"></canvas>
+        <video id="lighting" muted playsinline preload="none" data-src="assets/lighting.0432dbd34501.mp4" aria-hidden="true"></video>
+        <img id="opening" class="still" src="assets/opening.webp" width="900" height="1600" fetchpriority="high" alt="">
+        <img id="chapter" class="still" width="900" height="1600" alt="" hidden>
+        <button id="lantern" class="hotspot lantern" type="button">
+          <span class="visually-hidden">Light the lantern</span>
+        </button>
+        <button id="turn" class="turn" type="button" aria-label="Swipe right to enter the Nikaah hall" hidden><span class="visually-hidden">Swipe right or press the right arrow</span></button>
+        <button id="date-stone" class="book-page" type="button" aria-label="Add the Nikaah on 16 April 2027 to your calendar" hidden></button>
+        <a id="venue-stone" class="book-page" href="https://www.google.com/maps/search/?api=1&amp;query=The%20Mandapam%20Banquet%2C%20Joda%20Talab%20Road%2C%20Bariatu%2C%20Ranchi" target="_blank" rel="noopener" aria-label="Open The Mandapam Banquet, Ranchi in Google Maps" hidden></a>
+        <dialog id="calendar" aria-labelledby="calendar-title">
+          <h2 id="calendar-title">Saad &amp; Shiffan’s Nikaah</h2>
+          <p>16 April 2027 · The Mandapam Banquet, Ranchi</p>
+          <a href="https://calendar.google.com/calendar/render?action=TEMPLATE&amp;text=Saad%20%26%20Shiffan%E2%80%99s%20Nikaah&amp;dates=20270416%2F20270417&amp;location=The%20Mandapam%20Banquet%2C%20Ranchi" target="_blank" rel="noopener">Open Google Calendar</a>
+          <a href="assets/nikaah.ics" type="text/calendar">Add to Apple Calendar or Outlook</a>
+          <form method="dialog"><button>Close</button></form>
+        </dialog>
+        <p id="feedback" class="feedback" aria-hidden="true" hidden></p>
+        <p id="announcement" class="visually-hidden" role="status"></p>
+        <noscript><p class="feedback">Saad &amp; Shiffan’s Nikaah is on 16 April 2027 at The Mandapam Banquet, Ranchi. <a href="assets/nikaah.ics">Add to calendar</a>.</p></noscript>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

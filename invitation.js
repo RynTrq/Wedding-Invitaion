@@ -1,0 +1,298 @@
+'use strict';
+
+const invitation = document.querySelector('.invitation');
+const scene = document.querySelector('.scene');
+const stage = document.querySelector('.stage');
+const opening = document.querySelector('#opening');
+const lighting = document.querySelector('#lighting');
+const scrub = document.querySelector('#scrub');
+const frame = document.querySelector('#frame');
+const chapter = document.querySelector('#chapter');
+const lantern = document.querySelector('#lantern');
+const turn = document.querySelector('#turn');
+const feedback = document.querySelector('#feedback');
+const announcement = document.querySelector('#announcement');
+const calendar = document.querySelector('#calendar');
+const pages = [document.querySelector('#date-stone'), document.querySelector('#venue-stone')];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const fps = 50;
+const courtyard = 1267;
+const hall = courtyard + 1;
+const stairs = hall + 188;
+const end = hall + 1505;
+const bookStill = hall + 876;
+const stills = [[0,'lit-entrance'],[244,'blessing'],[390,'invitation'],[770,'open-doors'],
+  [courtyard,'courtyard'],[bookStill,'hall'],[end,'balcony']];
+
+let phase = 'welcome';
+let unlocked = false;
+let stillMode = false;
+let presented = -1;
+let seeking = null;
+let tick = 0;
+let watchdog;
+let loadingMessage;
+let turnTick;
+let context;
+let stillRequest = 0;
+let currentStill = -1;
+let swipe;
+let wheelTravel = 0;
+let lastWheel = 0;
+
+history.scrollRestoration = 'manual';
+function setPhase(next) {
+  phase = next;
+  invitation.dataset.phase = next;
+}
+function scrollDistance() { return Math.max(1, invitation.offsetHeight - stage.offsetHeight); }
+function scrollIndex() {
+  return Math.max(0, Math.min(unlocked ? end : courtyard,
+    Math.round(scrollY / scrollDistance() * (unlocked ? end : courtyard))));
+}
+function moveTo(index) {
+  scrollTo(0, Math.round(scrollDistance() * index / (unlocked ? end : courtyard)));
+}
+function clearWatch() {
+  clearTimeout(watchdog);
+  clearTimeout(loadingMessage);
+  feedback.hidden = true;
+}
+function guard(callback) {
+  clearWatch();
+  loadingMessage = setTimeout(() => {
+    feedback.textContent = 'Loading the palace…';
+    feedback.hidden = false;
+  }, 1200);
+  watchdog = setTimeout(callback, 12000);
+}
+function setPages(index) {
+  const shapes = bookPages[index - hall - firstBookFrame];
+  pages.forEach((page, side) => {
+    const coords = shapes?.[side];
+    page.hidden = !coords;
+    if (!coords) return;
+    const xs = coords.filter((_, i) => i % 2 === 0);
+    const ys = coords.filter((_, i) => i % 2 === 1);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+    Object.assign(page.style, {
+      left: left / 9 + '%', top: top / 16 + '%',
+      width: width / 9 + '%', height: height / 16 + '%'
+    });
+    const points = xs.map((x, i) =>
+      `${100 * (x - left) / width}% ${100 * (ys[i] - top) / height}%`);
+    page.style.clipPath = `polygon(${points.join(',')})`;
+  });
+}
+function controls(index, imageIndex = index) {
+  const atGate = !unlocked && index === courtyard;
+  if (atGate && turn.hidden) announcement.textContent = 'Swipe right or press the right arrow to enter the hall.';
+  turn.hidden = !atGate;
+  if (!atGate) wheelTravel = 0;
+  setPages(imageIndex);
+}
+function paint(index) {
+  if (!context || scrub.readyState < 2) return false;
+  if (frame.width !== scrub.videoWidth || frame.height !== scrub.videoHeight) {
+    frame.width = scrub.videoWidth;
+    frame.height = scrub.videoHeight;
+  }
+  context.drawImage(scrub, 0, 0);
+  frame.classList.add('has-image');
+  scrub.classList.remove('gliding');
+  lighting.classList.remove('is-playing');
+  presented = index;
+  frame.dataset.index = String(index);
+  controls(index);
+  return true;
+}
+async function showStill(index) {
+  let closest = 0;
+  for (let i = 1; i < stills.length; i++) {
+    if (Math.abs(index - stills[i][0]) < Math.abs(index - stills[closest][0])) closest = i;
+  }
+  const [actual, name] = stills[closest];
+  const token = ++stillRequest;
+  if (closest !== currentStill) {
+    const image = new Image();
+    image.src = `assets/${name}.webp`;
+    try { await image.decode(); } catch {
+      if (token === stillRequest) { feedback.textContent = 'This scene could not load.'; feedback.hidden = false; }
+      return;
+    }
+    if (token !== stillRequest) return;
+    chapter.src = image.src;
+    chapter.hidden = false;
+    opening.hidden = true;
+    frame.classList.remove('has-image');
+    currentStill = closest;
+  }
+  feedback.hidden = true;
+  presented = index;
+  controls(index, actual);
+}
+function useStills() {
+  if (phase === 'welcome' || stillMode) return;
+  clearWatch();
+  const index = phase === 'lighting' ? 0 : Math.max(0, presented);
+  stillMode = true;
+  scrub.pause();
+  scrub.classList.remove('gliding');
+  lighting.pause();
+  lighting.classList.remove('is-playing');
+  for (const video of [scrub, lighting]) {
+    if (video.hasAttribute('src')) {
+      video.removeAttribute('src');
+      video.load();
+    }
+  }
+  setPhase('stills');
+  moveTo(index);
+  schedule();
+}
+function update() {
+  tick = 0;
+  if (calendar.open || (phase !== 'scrubbing' && phase !== 'stills')) return;
+  const index = scrollIndex();
+  if (stillMode) { void showStill(index); return; }
+  if (seeking !== null || presented === index || scrub.readyState < 2) return;
+  if (Math.abs(scrub.currentTime - (index + .5) / fps) < .5 / fps && paint(index)) {
+    clearWatch();
+    return;
+  }
+  seeking = index;
+  guard(useStills);
+  scrub.currentTime = (index + .5) / fps;
+}
+function schedule() { if (!tick) tick = requestAnimationFrame(update); }
+function openJourney() {
+  if (phase !== 'lighting') return;
+  clearWatch();
+  scrub.preload = 'auto';
+  scrub.src = 'assets/journey.cfe74b1c7614.mp4';
+  setPhase('scrubbing');
+  moveTo(0);
+  guard(useStills);
+  schedule();
+}
+lantern.addEventListener('click', () => {
+  if (phase !== 'welcome') return;
+  lantern.hidden = true;
+  setPhase('lighting');
+  context = frame.getContext('2d', {alpha:false});
+  if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
+  lighting.src = lighting.dataset.src;
+  guard(useStills);
+  lighting.play().catch(useStills);
+});
+lighting.addEventListener('playing', () => {
+  if (phase !== 'lighting') return;
+  clearWatch();
+  opening.hidden = true;
+  lighting.classList.add('is-playing');
+});
+lighting.addEventListener('waiting', () => { if (phase === 'lighting') guard(useStills); });
+lighting.addEventListener('ended', openJourney);
+lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
+scrub.addEventListener('error', useStills);
+scrub.addEventListener('loadeddata', schedule);
+scrub.addEventListener('canplay', schedule);
+scrub.addEventListener('seeked', () => {
+  if (phase !== 'scrubbing' || seeking === null || scrub.seeking) return;
+  if (paint(seeking)) { clearWatch(); seeking = null; }
+  schedule();
+});
+function finishTurn() {
+  if (phase !== 'turning') return;
+  clearWatch();
+  cancelAnimationFrame(turnTick);
+  scrub.pause();
+  unlocked = true;
+  invitation.classList.add('hall-unlocked');
+  setPhase(stillMode ? 'stills' : 'scrubbing');
+  moveTo(stairs);
+  announcement.textContent = 'Scroll to explore the Nikaah hall and balcony.';
+  schedule();
+}
+document.addEventListener('visibilitychange', () => {
+  if (phase !== 'turning') return;
+  if (document.hidden) {
+    scrub.pause();
+    clearWatch();
+  } else {
+    guard(() => { finishTurn(); useStills(); });
+    scrub.play().catch(() => { finishTurn(); useStills(); });
+  }
+});
+function drawTurn() {
+  if (phase !== 'turning') return;
+  const index = Math.floor(scrub.currentTime * fps);
+  if (index >= stairs) { finishTurn(); return; }
+  if (!scrub.paused && scrub.readyState >= 2) scrub.classList.add('gliding');
+  turnTick = requestAnimationFrame(drawTurn);
+}
+function enterHall() {
+  if (turn.hidden || unlocked || (phase !== 'scrubbing' && phase !== 'stills')) return;
+  setPhase('turning');
+  turn.hidden = true;
+  if (stillMode) { finishTurn(); return; }
+  // Resume the exact media frame that the canvas displayed at the courtyard.
+  guard(() => { finishTurn(); useStills(); });
+  scrub.classList.add('gliding');
+  scrub.play().then(drawTurn).catch(() => { if (phase === 'turning') { finishTurn(); useStills(); } });
+}
+scene.addEventListener('pointerdown', e => {
+  if (!turn.hidden && e.isPrimary && e.button === 0) {
+    swipe = { id:e.pointerId, x:e.clientX, y:e.clientY };
+    scene.setPointerCapture(e.pointerId);
+  }
+});
+scene.addEventListener('pointerup', e => {
+  if (e.pointerId !== swipe?.id) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  swipe = null;
+  if (dx >= 45 && dx > Math.abs(dy) * 1.4) enterHall();
+});
+scene.addEventListener('lostpointercapture', () => { swipe = null; });
+scene.addEventListener('wheel', e => {
+  if (turn.hidden || e.ctrlKey || e.deltaMode !== 0 || Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.6) return;
+  e.preventDefault();
+  if (e.timeStamp - lastWheel > 180) wheelTravel = 0;
+  lastWheel = e.timeStamp;
+  wheelTravel = e.deltaX > 0 ? wheelTravel + e.deltaX : 0;
+  if (wheelTravel >= 65) enterHall();
+}, {passive:false});
+turn.addEventListener('click', e => { if (e.detail === 0) enterHall(); });
+window.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' && !turn.hidden && !calendar.open) { e.preventDefault(); enterHall(); }
+});
+let calendarPosition = 0;
+pages[0].addEventListener('click', () => {
+  calendarPosition = scrollY;
+  calendar.showModal();
+  for (const type of ['wheel', 'touchmove']) {
+    window.addEventListener(type, keepCalendarInView, {passive:false});
+  }
+});
+function keepCalendarInView(event) {
+  if (calendar.scrollHeight <= calendar.clientHeight) event.preventDefault();
+}
+calendar.addEventListener('close', () => {
+  for (const type of ['wheel', 'touchmove']) window.removeEventListener(type, keepCalendarInView);
+  schedule();
+});
+window.addEventListener('scroll', () => {
+  if (calendar.open && scrollY !== calendarPosition) scrollTo(0, calendarPosition);
+  else schedule();
+}, {passive:true});
+window.addEventListener('resize', () => {
+  if ((phase === 'scrubbing' || phase === 'stills') && presented >= 0) moveTo(presented);
+  schedule();
+});
+window.visualViewport?.addEventListener('resize', schedule);
+reducedMotion.addEventListener('change', e => {
+  if (!e.matches) return;
+  if (phase === 'turning') finishTurn();
+  useStills();
+});

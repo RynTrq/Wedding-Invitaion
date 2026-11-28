@@ -1,0 +1,152 @@
+:root {
+  color-scheme: dark;
+  --night: #090e18;
+  --ink: #f7e9d0;
+  --edge: rgba(247, 233, 208, 0.34);
+  --panel: rgba(12, 13, 19, 0.88);
+  background: var(--night);
+  color: var(--ink);
+  font: 15px/1.45 Georgia, serif;
+  scrollbar-width: none;
+  overscroll-behavior: none;
+}
+
+:root::-webkit-scrollbar { display: none; }
+
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 50% 44%, #182031, var(--night) 73%);
+}
+
+[hidden] { display: none !important; }
+
+.invitation { --travel: 500svh; }
+
+.invitation[data-phase="scrubbing"], .invitation[data-phase="stills"], .invitation[data-phase="turning"] {
+  height: calc(100dvh + var(--travel));
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+
+.scene {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  background: #101929;
+  box-shadow: 0 0 110px rgba(0, 0, 0, .39);
+}
+
+.scene video, .frame, .still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+#lighting, .frame { visibility: hidden; }
+#lighting.is-playing, .frame.has-image { visibility: visible; }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.hotspot {
+  position: absolute;
+  border: 0;
+  background: transparent;
+  border-radius: .5rem;
+}
+
+.lantern { inset: 40% auto auto 13%; width: 28%; height: 36%; }
+.feedback {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(4.2rem, 9%, 6rem);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 85%;
+  padding: .48rem .8rem;
+  margin: 0;
+  border-radius: .42rem;
+  background: var(--panel);
+  text-align: center;
+  pointer-events: none;
+}
+
+noscript .feedback { pointer-events: auto; }
+noscript a { color: inherit; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .hotspot:hover { box-shadow: inset 0 0 0 1px var(--edge), inset 0 0 1rem rgba(255, 207, 127, .13); }
+}
+
+.scene { touch-action: pan-y pinch-zoom; user-select: none; }
+
+#calendar {
+  width: min(21rem, 78vw);
+  border: 1px solid #b59764;
+  border-radius: .7rem;
+  padding: 1.65rem;
+  color: #fff1d5;
+  background: #211a18;
+  text-align: center;
+}
+#calendar::backdrop { background: #100d10aa; }
+#calendar h2 { margin: 0; font-weight: 500; }
+#calendar p { margin: .4rem 0 1.2rem; }
+#calendar a { display: block; padding: .65rem; color: #ffe4ad; }
+#calendar button { margin-top: .8rem; padding: .4rem 1.2rem; border: 1px solid #ad9776; border-radius: 2rem; background: transparent; }
+
+#calendar {
+  background: radial-gradient(ellipse at top, #493323, #231913 72%);
+  box-shadow: 0 22px 70px #100903b0, inset 0 0 0 5px #34251d, inset 0 0 0 6px #9d774b70;
+  padding: 2rem 1.45rem; font-family: Baskerville, Georgia, serif;
+}
+#calendar[open] { animation: calendar-in 230ms ease-out both; }
+#calendar h2 { font-size: 1.8rem; line-height: 1.1; }
+#calendar a { margin: .45rem 0; border: 1px solid #a581526b; border-radius: .4rem; text-underline-offset: .18em; }
+#calendar a:hover { background: #a581522b; }
+@keyframes calendar-in { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #calendar[open] { animation: none; } }
+
+/* Keep the courtyard at the same document position after the swipe. */
+.invitation.hall-unlocked { --travel: 1094.3173svh; }
+#scrub { visibility: hidden; }
+.turn { position: absolute; inset: 0; width: 100%; border: 0; background: transparent; cursor: grab; touch-action: pan-y pinch-zoom; }
+.turn:focus-visible { outline-offset: -4px; }
+.book-page { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: pan-y pinch-zoom; }
+.book-page:focus-visible { outline: none; background: rgba(246,206,135,.22); }
+@media (hover: hover) { .book-page:hover { background: rgba(246,206,135,.09); } }
+
+
+#scrub.gliding { visibility: visible; z-index: 1; }
