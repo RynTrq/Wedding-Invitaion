@@ -19,7 +19,11 @@ const palaceSound = (() => {
     enabled = value;
     toggle.setAttribute('aria-pressed', String(value));
     toggle.textContent = value ? 'Mute sound' : 'Play sound';
-    if (!value) {
+    syncVisibility();
+  }
+
+  function syncVisibility() {
+    if (!enabled || document.hidden) {
       music.pause();
       for (const source of active) source.stop();
       active.clear();
@@ -34,7 +38,7 @@ const palaceSound = (() => {
   }
 
   function effect(kind, backwards) {
-    if (!enabled || audio?.state !== 'running') return;
+    if (!enabled || document.hidden || audio?.state !== 'running') return;
     const key = kind + backwards;
     if (!buffers.has(key)) {
       const duration = { light: .65, latch: .28, door: 1.05, page: .65, curtain: .9 }[kind];
@@ -76,6 +80,7 @@ const palaceSound = (() => {
     if (cue && Math.abs(next - cue[0]) < 1.25) effect(cue[1], reverse);
   }
 
+  document.addEventListener('visibilitychange', syncVisibility);
   toggle.addEventListener('click', () => {
     manuallySet = true;
     setEnabled(!enabled);

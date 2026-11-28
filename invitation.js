@@ -31,6 +31,7 @@ let seeking = null;
 let easedFrame = 0;
 let lastSeekUpdate = 0;
 let lastLightTime = 0;
+let waitingForJourney = false;
 let tick = 0;
 let watchdog;
 let loadingMessage;
@@ -160,13 +161,14 @@ function update(now) {
   if (calendar.open || (phase !== 'scrubbing' && phase !== 'stills')) return;
   const target = scrollIndex();
   if (stillMode) { void showStill(target); return; }
-  const elapsed = Math.min(50, now - (lastSeekUpdate || now - 16));
+  if (seeking !== null || scrub.readyState < 2) return;
+  const elapsed = Math.min(32, now - (lastSeekUpdate || now - 16));
   lastSeekUpdate = now;
   easedFrame += (target - easedFrame) * (1 - Math.exp(-elapsed / 52));
   if (Math.abs(target - easedFrame) < 1) easedFrame = target;
   const index = Math.round(easedFrame);
   if (easedFrame !== target) schedule();
-  if (seeking !== null || presented === index || scrub.readyState < 2) return;
+  if (presented === index) return;
   if (Math.abs(scrub.currentTime - (index + .5) / fps) < .5 / fps && paint(index)) {
     clearWatch();
     return;
@@ -178,9 +180,19 @@ function update(now) {
 function schedule() { if (!tick) tick = requestAnimationFrame(update); }
 function openJourney() {
   if (phase !== 'lighting') return;
+  // Keep the lit frame on screen until there is enough media to start scrolling.
+  const buffered = scrub.buffered;
+  if (scrub.readyState < 2 || !buffered.length ||
+      buffered.start(0) > 0.01 || buffered.end(0) < 2) {
+    if (!waitingForJourney) {
+      waitingForJourney = true;
+      guard(useStills);
+    }
+    return;
+  }
   clearWatch();
   scrub.preload = 'auto';
-  if (!scrub.hasAttribute('src')) scrub.src = 'assets/journey.cfe74b1c7614.mp4';
+  if (!scrub.hasAttribute('src')) scrub.src = 'assets/journey.80cf55364871.mp4';
   setPhase('scrubbing');
   moveTo(0);
   guard(useStills);
@@ -195,7 +207,7 @@ lantern.addEventListener('click', () => {
   if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
   lighting.src = lighting.dataset.src;
   scrub.preload = 'auto';
-  scrub.src = 'assets/journey.cfe74b1c7614.mp4';
+  scrub.src = 'assets/journey.80cf55364871.mp4';
   guard(useStills);
   lighting.play().catch(useStills);
 });
@@ -212,25 +224,29 @@ lighting.addEventListener('timeupdate', () => {
   lastLightTime = lighting.currentTime;
 });
 lighting.addEventListener('ended', openJourney);
+scrub.addEventListener('progress', () => { if (lighting.ended) openJourney(); });
 lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
 scrub.addEventListener('error', useStills);
 scrub.addEventListener('loadeddata', schedule);
 scrub.addEventListener('canplay', () => {
-  if (phase === 'scrubbing' && !scrub.seeking) {
-    clearWatch();
+  if (lighting.ended) openJourney();
+  if (phase === 'scrubbing') {
+    completeSeek();
     schedule();
   }
 });
-scrub.addEventListener('seeked', () => {
+scrub.addEventListener('seeked', completeSeek);
+function completeSeek() {
   if (phase !== 'scrubbing' || seeking === null || scrub.seeking) return;
   if (scrub.readyState < 2) return;
   const target = scrollIndex();
   const movingAway = presented >= 0 && (seeking - presented) * (target - presented) < 0;
-  if (!movingAway) paint(seeking);
+  if (movingAway) easedFrame = presented;
+  else paint(seeking);
   clearWatch();
   seeking = null;
   schedule();
-});
+}
 function finishTurn() {
   if (phase !== 'turning') return;
   clearWatch();
