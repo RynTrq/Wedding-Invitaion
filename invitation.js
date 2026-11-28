@@ -7,6 +7,24 @@ const lighting = document.querySelector('#lighting');
 const entranceVideo = document.querySelector('#scrub');
 const hallVideo = document.querySelector('#hall-video');
 let scrub = entranceVideo;
+let efficientVideo = false;
+navigator.mediaCapabilities?.decodingInfo({
+  type: 'file',
+  video: {contentType: 'video/mp4; codecs="hvc1.1.6.L123.B0"',
+    width: 900, height: 1600, bitrate: 8000000, framerate: 50}
+}).then(info => {
+  efficientVideo = info.supported && info.smooth && info.powerEfficient;
+}).catch(() => {});
+
+function setVideoSource(video) {
+  video.src = efficientVideo && video.dataset.compact ? video.dataset.compact : video.dataset.src;
+}
+function fallBackToH264(video) {
+  if (!video.dataset.compact || video.getAttribute('src') !== video.dataset.compact) return false;
+  delete video.dataset.compact;
+  video.src = video.dataset.src;
+  return true;
+}
 const frame = document.querySelector('#frame');
 const chapter = document.querySelector('#chapter');
 const lantern = document.querySelector('#lantern');
@@ -68,7 +86,7 @@ function clearWatch() {
   clearTimeout(loadingMessage);
   feedback.hidden = true;
 }
-function guard(callback, timeout = 12000) {
+function guard(callback, timeout = 30000) {
   clearWatch();
   loadingMessage = setTimeout(() => {
     feedback.textContent = 'Loading the palace…';
@@ -204,7 +222,7 @@ function openJourney() {
   // Keep the lit frame on screen until there is enough media to start scrolling.
   const buffered = scrub.buffered;
   if (scrub.readyState < 2 || !buffered.length ||
-      buffered.start(0) > 0.01 || buffered.end(0) < 5) {
+      buffered.start(0) > 0.01 || buffered.end(0) < 2) {
     if (!waitingForJourney) {
       waitingForJourney = true;
       guard(useStills, 25000);
@@ -226,15 +244,15 @@ lantern.addEventListener('click', () => {
   setPhase('lighting');
   context = frame.getContext('2d', {alpha:false});
   if (reducedMotion.matches || !context || lighting.error) { useStills(); return; }
-  lighting.src = lighting.dataset.src;
+  setVideoSource(lighting);
   guard(useStills);
-  lighting.play().catch(useStills);
+  playLighting();
 });
 lighting.addEventListener('playing', () => {
   if (phase !== 'lighting') return;
   if (!entranceVideo.hasAttribute('src')) {
     entranceVideo.preload = 'auto';
-    entranceVideo.src = 'assets/entrance.9f7f29f80fcd.mp4';
+    setVideoSource(entranceVideo);
   }
   clearWatch();
   opening.hidden = true;
@@ -249,11 +267,29 @@ lighting.addEventListener('timeupdate', () => {
 lighting.addEventListener('ended', openJourney);
 function loadHall() {
   hallVideo.preload = 'auto';
-  hallVideo.src = 'assets/hall.4a0d8613eeef.mp4';
+  setVideoSource(hallVideo);
 }
-lighting.addEventListener('error', () => { if (phase === 'lighting') useStills(); });
+function playLighting() {
+  const source = lighting.src;
+  lighting.play().catch(() => {
+    if (phase === 'lighting' && source === lighting.src && !lighting.error) useStills();
+  });
+}
+lighting.addEventListener('error', () => {
+  if (phase !== 'lighting') return;
+  if (fallBackToH264(lighting)) playLighting();
+  else useStills();
+});
 for (const video of [entranceVideo, hallVideo]) {
   video.addEventListener('error', () => {
+    if (fallBackToH264(video)) {
+      seeking = null;
+      if (video === hallVideo && phase === 'turning') {
+        video.currentTime = (courtyard - hallOffset + .5) / fps;
+      } else if (phase === 'lighting') guard(useStills);
+      schedule();
+      return;
+    }
     if (phase === 'turning' && video === hallVideo) retryTurn();
     else if (video === scrub) useStills();
   });
@@ -339,8 +375,10 @@ function retryTurn() {
   cancelAnimationFrame(turnTick);
   hallVideo.pause();
   hallVideo.classList.remove('gliding');
-  hallVideo.removeAttribute('src');
-  hallVideo.load();
+  if (hallVideo.error) {
+    hallVideo.removeAttribute('src');
+    hallVideo.load();
+  }
   scrub = entranceVideo;
   setPhase('scrubbing');
   turn.hidden = false;
