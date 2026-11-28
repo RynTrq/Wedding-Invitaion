@@ -37,6 +37,7 @@ let lastLightTime = 0;
 let waitingForJourney = false;
 let turnRequested = false;
 let turnStarting = false;
+let turnAttempt = 0;
 let tick = 0;
 let watchdog;
 let loadingMessage;
@@ -67,13 +68,13 @@ function clearWatch() {
   clearTimeout(loadingMessage);
   feedback.hidden = true;
 }
-function guard(callback) {
+function guard(callback, timeout = 12000) {
   clearWatch();
   loadingMessage = setTimeout(() => {
     feedback.textContent = 'Loading the palace…';
     feedback.hidden = false;
   }, 1200);
-  watchdog = setTimeout(callback, 12000);
+  watchdog = setTimeout(callback, timeout);
 }
 function setPages(index) {
   const shapes = bookPages[index - hall - firstBookFrame];
@@ -146,6 +147,8 @@ function useStills() {
   if (phase === 'welcome' || stillMode) return;
   clearWatch();
   const index = phase === 'lighting' ? 0 : Math.max(0, presented);
+  seeking = null;
+  turnRequested = false;
   stillMode = true;
   scrub.pause();
   scrub.classList.remove('gliding');
@@ -167,7 +170,7 @@ function update(now) {
   const target = scrollIndex();
   if (stillMode) { void showStill(target); return; }
   if (seeking !== null) return;
-  if (presented >= 400 && !hallVideo.hasAttribute('src')) loadHall();
+  if (target >= 400 && presented >= 400 && !hallVideo.hasAttribute('src')) loadHall();
   if (target < courtyard - 12) turnRequested = false;
   const elapsed = Math.min(32, now - (lastSeekUpdate || now - 16));
   lastSeekUpdate = now;
@@ -187,7 +190,8 @@ function update(now) {
     return;
   }
   seeking = index;
-  clearWatch();
+  guard(useStills, 25000);
+  clearTimeout(loadingMessage);
   loadingMessage = setTimeout(() => {
     feedback.textContent = 'Buffering video…';
     feedback.hidden = false;
@@ -203,6 +207,7 @@ function openJourney() {
       buffered.start(0) > 0.01 || buffered.end(0) < 5) {
     if (!waitingForJourney) {
       waitingForJourney = true;
+      guard(useStills, 25000);
       feedback.textContent = 'Preparing the entrance…';
       feedback.hidden = false;
     }
@@ -309,6 +314,8 @@ function drawTurn() {
 function enterHall() {
   if (turn.hidden || unlocked || (phase !== 'scrubbing' && phase !== 'stills')) return;
   turnRequested = false;
+  seeking = null;
+  turnAttempt++;
   setPhase('turning');
   turn.hidden = true;
   if (stillMode) { finishTurn(); return; }
@@ -324,6 +331,8 @@ function enterHall() {
 }
 function retryTurn() {
   if (phase !== 'turning') return;
+  turnAttempt++;
+  turnStarting = false;
   clearWatch();
   cancelAnimationFrame(turnTick);
   hallVideo.pause();
@@ -345,14 +354,15 @@ hallVideo.addEventListener('playing', () => {
 function playTurn() {
   if (turnStarting || !scrub.paused) return;
   turnStarting = true;
+  const attempt = turnAttempt;
   scrub.play().then(() => {
+    if (attempt !== turnAttempt || phase !== 'turning' || document.hidden) return;
     clearWatch();
     cancelAnimationFrame(turnTick);
     drawTurn();
   }).catch(() => {
-    if (phase !== 'turning' || document.hidden) return;
-    retryTurn();
-  }).finally(() => { turnStarting = false; });
+    if (attempt === turnAttempt && phase === 'turning' && !document.hidden) retryTurn();
+  }).finally(() => { if (attempt === turnAttempt) turnStarting = false; });
 }
 scene.addEventListener('pointerdown', e => {
   if (!unlocked && (phase === 'scrubbing' || phase === 'stills') &&
